@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Smart Recheck — ระบบจัดการคลังสินค้า</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#F4F2EE;--card:#FFFFFF;--border:rgba(0,0,0,0.1);
+  --text:#1A1917;--muted:#7A7873;--hint:#B0AEA9;
+  --purple:#4A41B0;--purple-light:#EEEDFC;--purple-mid:#7068CC;
+  --teal:#0F9B72;--teal-light:#E0F5EE;
+  --amber:#B87316;--amber-light:#FAF0DC;
+  --red:#D04040;--red-light:#FCEAEA;
+  --green:#2E6B12;--green-light:#EAF3DE;
+  --radius:12px;--radius-sm:8px;
+}
+body{font-family:'IBM Plex Sans Thai',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:16px}
+.phone-frame{width:100%;max-width:390px;min-height:calc(100vh - 32px);background:var(--card);border-radius:24px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 1px var(--border),0 8px 40px rgba(0,0,0,0.12)}
+.screen{display:none;flex-direction:column;flex:1}
+.screen.active{display:flex}
+
+/* Topbar */
+.topbar{background:var(--card);padding:16px 18px 12px;border-bottom:1px solid var(--border);flex-shrink:0}
+.topbar-back{display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:2px}
+.topbar-back span{font-size:13px;color:var(--purple)}
+.topbar-title{font-size:16px;font-weight:600;color:var(--text)}
+.topbar-sub{font-size:12px;color:var(--muted);margin-top:2px}
+.topbar-row{display:flex;justify-content:space-between;align-items:flex-start}
+.progress-wrap{height:3px;background:var(--border);border-radius:4px;margin-top:10px;overflow:hidden}
+.progress-bar{height:100%;border-radius:4px;transition:width .4s ease}
+
+/* Content */
+.content{flex:1;overflow-y:auto;padding:16px}
+.content::-webkit-scrollbar{display:none}
+
+/* Navbar */
+.navbar{display:flex;border-top:1px solid var(--border);flex-shrink:0;background:var(--card)}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;padding:10px 0 8px;cursor:pointer;font-size:10px;color:var(--hint);gap:3px;transition:color .2s}
+.nav-item.active{color:var(--purple)}
+.nav-icon{font-size:20px;line-height:1}
+
+/* Stat row */
+.stat-row{display:flex;gap:8px;margin-bottom:16px}
+.stat-card{flex:1;background:#F8F7F4;border-radius:var(--radius-sm);padding:12px 8px;text-align:center}
+.stat-num{font-size:22px;font-weight:600}
+.stat-lbl{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:8px;cursor:pointer;transition:border-color .2s,background .1s}
+.card:active{background:#F8F7F4}
+.card.highlight{border-color:var(--teal);border-width:1.5px}
+.card.purple{border-color:var(--purple);border-width:1.5px}
+.card-row{display:flex;justify-content:space-between;align-items:center}
+.card-title{font-size:14px;font-weight:600}
+.card-sub{font-size:12px;color:var(--muted);margin-top:3px}
+.card.faded{opacity:.5;cursor:default}
+
+/* Badge */
+.badge{display:inline-block;font-size:11px;font-weight:500;padding:3px 10px;border-radius:20px}
+.badge-purple{background:var(--purple-light);color:var(--purple)}
+.badge-teal{background:var(--teal-light);color:var(--teal)}
+.badge-amber{background:var(--amber-light);color:var(--amber)}
+.badge-green{background:var(--green-light);color:var(--green)}
+.badge-red{background:var(--red-light);color:var(--red)}
+
+/* Section label */
+.section-lbl{font-size:11px;font-weight:500;letter-spacing:.5px;color:var(--hint);text-transform:uppercase;margin:12px 0 8px}
+
+/* Item row */
+.item-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)}
+.item-row:last-child{border-bottom:none}
+.check-box{width:24px;height:24px;border-radius:6px;border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;transition:all .2s}
+.check-box.done{background:var(--purple-light);border-color:var(--purple)}
+.check-box.done-teal{background:var(--teal-light);border-color:var(--teal)}
+.check-box.wrong{background:var(--red-light);border-color:var(--red)}
+.item-info{flex:1}
+.item-name{font-size:13px;font-weight:500}
+.item-name.crossed{text-decoration:line-through;color:var(--hint)}
+.item-loc{font-size:11px;color:var(--purple);margin-top:2px;display:flex;align-items:center;gap:3px}
+.qty-badge{background:#F8F7F4;border:1px solid var(--border);border-radius:6px;padding:3px 8px;font-size:12px;font-weight:500;flex-shrink:0}
+
+/* Zone header */
+.zone-header{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:6px;margin-bottom:8px}
+.zone-a{background:var(--teal-light);color:var(--teal)}
+.zone-b{background:var(--amber-light);color:var(--amber)}
+.zone-c{background:var(--red-light);color:var(--red)}
+
+/* Buttons */
+.btn{width:100%;border:none;border-radius:var(--radius-sm);padding:14px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;transition:opacity .2s,transform .1s}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--purple);color:#fff}
+.btn-teal{background:var(--teal);color:#fff}
+.btn-disabled{background:#F0EEE9;color:var(--hint);cursor:not-allowed}
+
+/* Login */
+.logo-box{width:72px;height:72px;background:var(--purple-light);border-radius:20px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:36px}
+.field-wrap{margin-bottom:12px}
+.field-lbl{font-size:12px;font-weight:500;color:var(--muted);margin-bottom:5px}
+.field-input{width:100%;background:#F8F7F4;border:1px solid var(--border);border-radius:var(--radius-sm);padding:11px 14px;font-size:14px;color:var(--text);font-family:inherit;outline:none;transition:border-color .2s}
+.field-input:focus{border-color:var(--purple)}
+
+/* Role cards */
+.role-card{display:flex;align-items:center;gap:14px;padding:14px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:10px;cursor:pointer;transition:all .2s}
+.role-card:hover{border-color:var(--purple)}
+.role-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.role-title{font-size:14px;font-weight:600}
+.role-sub{font-size:12px;color:var(--muted);margin-top:2px}
+
+/* Scanner */
+.scanner-area{background:#111;position:relative;overflow:hidden;height:260px;flex-shrink:0}
+.scanner-viewport{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.scan-frame{width:200px;height:140px;border:2px solid rgba(255,255,255,.7);border-radius:12px;position:relative}
+.scan-frame::before{content:'';position:absolute;top:0;left:0;right:0;bottom:0;border:2px solid var(--teal);border-radius:12px;opacity:0;transition:opacity .3s}
+.scan-frame.success::before{opacity:1;border-color:var(--teal)}
+.scan-frame.error::before{opacity:1;border-color:var(--red)}
+.scan-line{position:absolute;left:0;right:0;height:2px;background:var(--teal);animation:scanAnim 2s ease-in-out infinite}
+@keyframes scanAnim{0%{top:0;opacity:1}50%{top:100%;opacity:.5}100%{top:0;opacity:1}}
+.scan-result{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity .3s;pointer-events:none}
+.scan-result.show{opacity:1}
+.scan-result.ok{background:rgba(15,155,114,.35)}
+.scan-result.err{background:rgba(208,64,64,.35)}
+.scan-result-icon{font-size:48px;margin-bottom:8px}
+.scan-result-text{font-size:14px;font-weight:600;color:#fff;text-align:center;padding:0 16px}
+
+/* Result box */
+.result-box{border-radius:var(--radius);padding:20px;text-align:center;margin:12px 0}
+.result-box.success{background:var(--green-light);border:1px solid rgba(46,107,18,.2)}
+.result-box.fail{background:var(--red-light);border:1px solid rgba(208,64,64,.2)}
+
+/* Admin grid */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.stat-grid-card{background:#F8F7F4;border-radius:var(--radius-sm);padding:14px;text-align:center}
+.stat-grid-num{font-size:26px;font-weight:700}
+.stat-grid-lbl{font-size:12px;color:var(--muted);margin-top:3px}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:#1A1917;color:#fff;padding:10px 20px;border-radius:30px;font-size:13px;font-weight:500;transition:transform .3s;z-index:999;white-space:nowrap}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* Fab */
+.fab{position:absolute;bottom:80px;right:16px;background:var(--purple);color:#fff;border:none;border-radius:16px;padding:12px 18px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;font-family:inherit;box-shadow:0 4px 16px rgba(74,65,176,.3)}
+</style>
+</head>
+<body>
+
+<div class="phone-frame" id="app">
+
+<!-- ═══════════════════════════════════════ LOGIN ══════════════════════════════ -->
+<div class="screen active" id="screen-login">
+  <div class="content" style="justify-content:center;display:flex;flex-direction:column;padding-top:48px">
+    <div class="logo-box">📦</div>
+    <h1 style="text-align:center;font-size:22px;font-weight:700;margin-bottom:4px">Smart Recheck</h1>
+    <p style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:40px">ระบบจัดการคลังสินค้า</p>
+    <div class="field-wrap">
+      <div class="field-lbl">ชื่อผู้ใช้</div>
+      <input class="field-input" id="login-user" placeholder="กรอกชื่อผู้ใช้" value="admin">
+    </div>
+    <div class="field-wrap">
+      <div class="field-lbl">รหัสผ่าน</div>
+      <input class="field-input" type="password" id="login-pass" placeholder="••••••••" value="1234">
+    </div>
+    <div id="login-error" style="color:var(--red);font-size:13px;text-align:center;margin:4px 0;display:none"></div>
+    <div style="margin-top:8px"><button class="btn btn-primary" onclick="doLogin()">เข้าสู่ระบบ</button></div>
+    <p style="text-align:center;font-size:12px;color:var(--hint);margin-top:16px">ทดสอบ: admin / picker1 / packer1 · รหัส: 1234</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ ROLE SELECT ═══════════════════════ -->
+<div class="screen" id="screen-role">
+  <div class="topbar">
+    <div class="topbar-title" id="role-greeting">สวัสดี!</div>
+    <div class="topbar-sub">เลือกบทบาทที่ต้องการใช้งาน</div>
+  </div>
+  <div class="content">
+    <div class="role-card" onclick="enterRole('admin')">
+      <div class="role-icon" style="background:var(--amber-light)">🗂️</div>
+      <div><div class="role-title">ธุรการ (Admin)</div><div class="role-sub">สร้าง batch · ดู dashboard</div></div>
+      <span style="margin-left:auto;color:var(--hint)">›</span>
+    </div>
+    <div class="role-card" onclick="enterRole('picker')">
+      <div class="role-icon" style="background:var(--purple-light)">🚶</div>
+      <div><div class="role-title">คนหยิบ (Picker)</div><div class="role-sub">ดูรายการสินค้าที่ต้องหยิบ</div></div>
+      <span style="margin-left:auto;color:var(--hint)">›</span>
+    </div>
+    <div class="role-card" onclick="enterRole('packer')">
+      <div class="role-icon" style="background:var(--teal-light)">📦</div>
+      <div><div class="role-title">คนแพ็ค (Packer)</div><div class="role-sub">สแกน recheck · pack ออเดอร์</div></div>
+      <span style="margin-left:auto;color:var(--hint)">›</span>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ ADMIN DASHBOARD ═══════════════════ -->
+<div class="screen" id="screen-admin">
+  <div class="topbar">
+    <div class="topbar-row">
+      <div><div class="topbar-title">Dashboard</div><div class="topbar-sub" id="admin-sub">Admin</div></div>
+      <span style="cursor:pointer;font-size:13px;color:var(--red)" onclick="doLogout()">ออก</span>
+    </div>
+  </div>
+  <div class="content" style="position:relative">
+    <div id="admin-tab-dashboard">
+      <div class="stat-grid" id="admin-stats"></div>
+      <div class="section-lbl">Batch ล่าสุด</div>
+      <div id="admin-batch-list"></div>
+      <div style="height:72px"></div>
+    </div>
+    <div id="admin-tab-products" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div class="section-lbl" style="margin:0">สินค้าทั้งหมด (<span id="product-count">0</span>)</div>
+        <span style="font-size:13px;color:var(--purple);cursor:pointer;font-weight:500" onclick="showScreen_addProduct()">＋ เพิ่มสินค้า</span>
+      </div>
+      <input class="field-input" id="product-search" placeholder="🔍  ค้นหาชื่อ / SKU / barcode" oninput="renderProductList()" style="margin-bottom:12px">
+      <div id="product-list"></div>
+    </div>
+    <button class="fab" id="admin-fab" onclick="showScreen('screen-create-batch')">＋ สร้าง Batch</button>
+  </div>
+  <div class="navbar">
+    <div class="nav-item active" id="nav-dashboard" onclick="showAdminTab('dashboard')"><div class="nav-icon">📊</div>Dashboard</div>
+    <div class="nav-item" id="nav-products" onclick="showAdminTab('products')"><div class="nav-icon">🏷️</div>สินค้า</div>
+    <div class="nav-item" onclick="showScreen('screen-create-batch')"><div class="nav-icon">➕</div>สร้าง Batch</div>
+    <div class="nav-item" onclick="doLogout()"><div class="nav-icon">👤</div>ออก</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ ADD/EDIT PRODUCT ══════════════════ -->
+<div class="screen" id="screen-add-product">
+  <div class="topbar">
+    <div class="topbar-back" onclick="cancelAddProduct()">‹ <span>กลับ</span></div>
+    <div class="topbar-title" id="add-product-title">เพิ่มสินค้าใหม่</div>
+  </div>
+  <div class="content">
+    <!-- Photo -->
+    <div style="margin-bottom:16px;text-align:center">
+      <div id="prod-photo-wrap" style="width:100%;height:160px;background:#F8F7F4;border:1.5px dashed var(--border);border-radius:var(--radius);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;position:relative" onclick="triggerPhoto()">
+        <img id="prod-photo-img" src="" style="display:none;width:100%;height:100%;object-fit:cover;border-radius:var(--radius)">
+        <div id="prod-photo-placeholder">
+          <div style="font-size:36px;margin-bottom:6px">📸</div>
+          <div style="font-size:13px;color:var(--muted);font-weight:500">ถ่ายรูปหรือเลือกรูปสินค้า</div>
+          <div style="font-size:11px;color:var(--hint);margin-top:2px">กดเพื่อเปิดกล้อง</div>
+        </div>
+        <button id="prod-photo-remove" onclick="event.stopPropagation();removePhoto()" style="display:none;position:absolute;top:8px;right:8px;background:rgba(0,0,0,.5);color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer">ลบรูป</button>
+      </div>
+      <input type="file" id="prod-photo-input" accept="image/*" capture="environment" style="display:none" onchange="onPhotoSelected(this)">
+    </div>
+    <div class="field-wrap">
+      <div class="field-lbl">ชื่อสินค้า *</div>
+      <input class="field-input" id="prod-name" placeholder="เช่น เสื้อยืด สีขาว ไซส์ M">
+    </div>
+    <div style="display:flex;gap:10px">
+      <div class="field-wrap" style="flex:1">
+        <div class="field-lbl">SKU *</div>
+        <input class="field-input" id="prod-sku" placeholder="SKU001">
+      </div>
+      <div class="field-wrap" style="flex:1">
+        <div class="field-lbl">Zone *</div>
+        <select class="field-input" id="prod-zone">
+          <option value="A">Zone A (ใกล้)</option>
+          <option value="B">Zone B (กลาง)</option>
+          <option value="C">Zone C (ไกล)</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-wrap">
+      <div class="field-lbl">Barcode *</div>
+      <div style="display:flex;gap:8px">
+        <input class="field-input" id="prod-barcode" placeholder="เช่น 8850000007" style="flex:1">
+        <button onclick="scanProductBarcode()" style="background:var(--purple-light);color:var(--purple);border:1px solid var(--purple);border-radius:var(--radius-sm);padding:0 14px;font-size:20px;cursor:pointer;flex-shrink:0" title="สแกน barcode">📷</button>
+      </div>
+      <div id="prod-barcode-scanner" style="display:none;margin-top:8px;background:#111;border-radius:var(--radius-sm);overflow:hidden;height:180px;position:relative">
+        <video id="prod-video" style="width:100%;height:100%;object-fit:cover"></video>
+        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none">
+          <div style="width:180px;height:80px;border:2px solid var(--teal);border-radius:8px"></div>
+        </div>
+        <button onclick="stopProductScanner()" style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,.5);color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer">ปิด</button>
+      </div>
+    </div>
+    <div class="field-wrap">
+      <div class="field-lbl">Location (ตำแหน่งชั้นวาง)</div>
+      <input class="field-input" id="prod-location" placeholder="เช่น A-03-02">
+    </div>
+    <div id="prod-error" style="color:var(--red);font-size:13px;margin-bottom:8px;display:none"></div>
+    <button class="btn btn-primary" id="prod-save-btn" onclick="saveProduct()">บันทึกสินค้า</button>
+    <button class="btn" id="prod-delete-btn" onclick="deleteProduct()" style="margin-top:8px;background:var(--red-light);color:var(--red);display:none">ลบสินค้านี้</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ CREATE BATCH ══════════════════════ -->
+<div class="screen" id="screen-create-batch">
+  <div class="topbar">
+    <div class="topbar-back" onclick="showScreen('screen-admin')">‹ <span>กลับ</span></div>
+    <div class="topbar-title">สร้าง Batch ใหม่</div>
+  </div>
+  <div class="content">
+    <div class="field-wrap">
+      <div class="field-lbl">เลข Batch</div>
+      <input class="field-input" id="new-batch-num" placeholder="เช่น B-2024-050">
+    </div>
+    <div class="field-lbl" style="margin-bottom:8px">แพลตฟอร์ม</div>
+    <div style="display:flex;gap:8px;margin-bottom:16px" id="platform-btns">
+      <div class="platform-btn active" data-val="shopee" onclick="selectPlatform(this)">Shopee</div>
+      <div class="platform-btn" data-val="lazada" onclick="selectPlatform(this)">Lazada</div>
+      <div class="platform-btn" data-val="tiktok" onclick="selectPlatform(this)">TikTok</div>
+    </div>
+    <div class="field-lbl" style="margin-bottom:8px">Station</div>
+    <div style="display:flex;gap:6px;margin-bottom:16px" id="station-btns">
+      <div class="station-btn active" data-val="1" onclick="selectStation(this)">S1</div>
+      <div class="station-btn" data-val="2" onclick="selectStation(this)">S2</div>
+      <div class="station-btn" data-val="3" onclick="selectStation(this)">S3</div>
+      <div class="station-btn" data-val="4" onclick="selectStation(this)">S4</div>
+      <div class="station-btn" data-val="5" onclick="selectStation(this)">S5</div>
+      <div class="station-btn" data-val="6" onclick="selectStation(this)">S6</div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div class="field-lbl" style="margin:0">ออเดอร์ (<span id="order-count">0</span>)</div>
+      <span style="font-size:13px;color:var(--purple);cursor:pointer;font-weight:500" onclick="openAddOrderModal()">＋ เพิ่มออเดอร์</span>
+    </div>
+    <div id="new-orders-list" style="margin-bottom:16px"></div>
+    <button class="btn btn-primary" onclick="createBatch()">สร้าง Batch</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ ADD ORDER MODAL ═══════════════════ -->
+<div class="screen" id="screen-add-order">
+  <div class="topbar">
+    <div class="topbar-back" onclick="showScreen('screen-create-batch')">‹ <span>กลับ</span></div>
+    <div class="topbar-title">เพิ่มออเดอร์</div>
+  </div>
+  <div class="content">
+    <div class="field-wrap">
+      <div class="field-lbl">เลขออเดอร์ *</div>
+      <input class="field-input" id="new-order-num" placeholder="เช่น ORD-3001">
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div class="field-lbl" style="margin:0">เลือกสินค้า</div>
+      <input class="field-input" id="order-product-search" placeholder="🔍 ค้นหา" oninput="renderOrderProductList()" style="width:160px;padding:6px 10px;font-size:12px">
+    </div>
+    <div id="order-product-list" style="margin-bottom:12px"></div>
+    <div id="order-selected-wrap" style="display:none;margin-bottom:16px">
+      <div class="section-lbl">สินค้าที่เลือก</div>
+      <div id="order-selected-list"></div>
+    </div>
+    <div id="order-error" style="color:var(--red);font-size:13px;margin-bottom:8px;display:none"></div>
+    <button class="btn btn-primary" onclick="confirmAddOrder()">เพิ่มออเดอร์นี้</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ PICKER BATCH LIST ════════════════ -->
+<div class="screen" id="screen-picker">
+  <div class="topbar">
+    <div class="topbar-row">
+      <div><div class="topbar-title">รายการ Batch</div><div class="topbar-sub" id="picker-sub">Picker</div></div>
+      <span style="cursor:pointer;font-size:13px;color:var(--red)" onclick="doLogout()">ออก</span>
+    </div>
+  </div>
+  <div class="content">
+    <div class="stat-row" id="picker-stats"></div>
+    <div class="section-lbl">รอดำเนินการ</div>
+    <div id="picker-batch-list"></div>
+  </div>
+  <div class="navbar">
+    <div class="nav-item active"><div class="nav-icon">📋</div>Batch</div>
+    <div class="nav-item"><div class="nav-icon">📍</div>ตำแหน่ง</div>
+    <div class="nav-item" onclick="doLogout()"><div class="nav-icon">👤</div>โปรไฟล์</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ PICK LIST ════════════════════════ -->
+<div class="screen" id="screen-pick-list">
+  <div class="topbar">
+    <div class="topbar-back" onclick="showScreen('screen-picker')">‹ <span>กลับ</span></div>
+    <div class="topbar-row">
+      <div><div class="topbar-title" id="pick-batch-title">Batch</div><div class="topbar-sub" id="pick-batch-sub"></div></div>
+    </div>
+    <div class="progress-wrap"><div class="progress-bar" id="pick-progress" style="background:var(--purple);width:0%"></div></div>
+  </div>
+  <div class="content" id="pick-list-content"></div>
+  <div style="padding:12px 16px;background:var(--card);border-top:1px solid var(--border)">
+    <button class="btn" id="pick-confirm-btn" onclick="confirmPickDone()">รอหยิบอยู่</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ PACKER BATCH LIST ════════════════ -->
+<div class="screen" id="screen-packer">
+  <div class="topbar">
+    <div class="topbar-row">
+      <div><div class="topbar-title">Pack Station</div><div class="topbar-sub" id="packer-sub">Packer</div></div>
+      <span style="cursor:pointer;font-size:13px;color:var(--red)" onclick="doLogout()">ออก</span>
+    </div>
+  </div>
+  <div class="content">
+    <div class="stat-row" id="packer-stats"></div>
+    <div class="section-lbl">batch ที่รอ pack</div>
+    <div id="packer-batch-list"></div>
+  </div>
+  <div class="navbar">
+    <div class="nav-item active"><div class="nav-icon">📋</div>Batch</div>
+    <div class="nav-item"><div class="nav-icon">📷</div>สแกน</div>
+    <div class="nav-item" onclick="doLogout()"><div class="nav-icon">👤</div>โปรไฟล์</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ ORDER LIST ═══════════════════════ -->
+<div class="screen" id="screen-order-list">
+  <div class="topbar">
+    <div class="topbar-back" onclick="showScreen('screen-packer')">‹ <span>กลับ</span></div>
+    <div class="topbar-row">
+      <div><div class="topbar-title" id="order-batch-title">Batch</div><div class="topbar-sub" id="order-batch-sub"></div></div>
+    </div>
+    <div class="progress-wrap"><div class="progress-bar" id="order-progress" style="background:var(--teal);width:0%"></div></div>
+  </div>
+  <div class="content" id="order-list-content"></div>
+</div>
+
+<!-- ═══════════════════════════════════════ SCAN RECHECK ═════════════════════ -->
+<div class="screen" id="screen-scan">
+  <div class="topbar" style="background:#111;border-color:#333">
+    <div class="topbar-back" style="color:#fff" onclick="showOrderList()">‹ <span style="color:rgba(255,255,255,.7)">กลับ</span></div>
+    <div class="topbar-row">
+      <div><div class="topbar-title" style="color:#fff" id="scan-order-title">ออเดอร์</div><div class="topbar-sub" id="scan-order-sub"></div></div>
+      <span style="font-size:13px;color:rgba(255,255,255,.5)" id="scan-count"></span>
+    </div>
+  </div>
+
+  <div class="scanner-area">
+    <video id="scanner-video" style="width:100%;height:100%;object-fit:cover;display:none"></video>
+    <canvas id="scanner-canvas" style="display:none"></canvas>
+    <div class="scanner-viewport" id="scanner-placeholder">
+      <div style="text-align:center">
+        <div style="font-size:48px;margin-bottom:12px">📷</div>
+        <div style="color:rgba(255,255,255,.8);font-size:14px;font-weight:500">กดเพื่อเปิดกล้องสแกน</div>
+        <div style="color:rgba(255,255,255,.4);font-size:12px;margin-top:4px">ต้องเปิดผ่าน localhost หรือ HTTPS</div>
+        <button onclick="startCamera()" style="margin-top:16px;background:var(--teal);color:#fff;border:none;border-radius:8px;padding:10px 24px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit">เปิดกล้อง</button>
+      </div>
+    </div>
+    <div class="scan-frame" id="scan-frame" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:none">
+      <div class="scan-line"></div>
+    </div>
+    <div class="scan-result" id="scan-result">
+      <div class="scan-result-icon" id="scan-result-icon">✓</div>
+      <div class="scan-result-text" id="scan-result-text"></div>
+    </div>
+    <div id="camera-hint" style="position:absolute;bottom:12px;left:0;right:0;text-align:center;color:rgba(255,255,255,.5);font-size:12px;display:none">เล็งกล้องไปที่ barcode สินค้า</div>
+    <button id="camera-switch-btn" onclick="switchCamera()" style="position:absolute;top:12px;right:12px;background:rgba(0,0,0,.4);color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer;display:none;font-family:inherit">สลับกล้อง</button>
+  </div>
+
+  <div style="flex:1;background:var(--bg);display:flex;flex-direction:column;overflow:hidden">
+    <div class="content" id="scan-item-list" style="flex:1"></div>
+    <div style="padding:12px 16px;background:var(--card);border-top:1px solid var(--border)">
+      <button class="btn" id="scan-confirm-btn" onclick="confirmPackOrder()">รอสแกน</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+</div><!-- /phone-frame -->
+
+<style>
+.platform-btn,.station-btn{flex:1;text-align:center;padding:10px 4px;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--card);transition:all .2s;color:var(--muted)}
+.platform-btn.active,.station-btn.active{background:var(--purple-light);border-color:var(--purple);color:var(--purple)}
+</style>
+
+<script>
+// ═══════════════════ DATA ════════════════════════════════════════════════════
+
+const USERS = {
+  admin:   {name:'Admin หลัก',role:'admin'},
+  picker1: {name:'สมชาย',role:'picker',station:1},
+  picker2: {name:'สมหญิง',role:'picker',station:2},
+  packer1: {name:'วิชัย',role:'packer',station:1},
+  packer2: {name:'มานี',role:'packer',station:2},
+};
+
+const PRODUCTS = [
+  {id:'p1',sku:'SKU001',name:'เสื้อยืด สีขาว ไซส์ M',barcode:'8850000001',location:'A-03-02',zone:'A'},
+  {id:'p2',sku:'SKU002',name:'เสื้อยืด สีดำ ไซส์ L',barcode:'8850000002',location:'A-03-03',zone:'A'},
+  {id:'p3',sku:'SKU003',name:'กางเกงขาสั้น สีดำ ไซส์ L',barcode:'8850000003',location:'B-01-04',zone:'B'},
+  {id:'p4',sku:'SKU004',name:'ถุงเท้า ชุด 3 คู่',barcode:'8850000004',location:'A-03-05',zone:'A'},
+  {id:'p5',sku:'SKU005',name:'เสื้อฮู้ด สีเทา ไซส์ XL',barcode:'8850000005',location:'B-02-01',zone:'B'},
+  {id:'p6',sku:'SKU006',name:'กระเป๋าผ้า สีครีม',barcode:'8850000006',location:'B-02-03',zone:'B'},
+];
+
+let BATCHES = [
+  {id:'b1',num:'Batch #045',platform:'shopee',station:1,picker:'picker1',status:'done',
+   orders:[
+    {id:'o1',num:'ORD-2840',status:'packed',items:[{pid:'p1',qty:1,scanned:true},{pid:'p4',qty:2,scanned:true}]},
+    {id:'o2',num:'ORD-2841',status:'packed',items:[{pid:'p3',qty:1,scanned:true}]},
+  ]},
+  {id:'b2',num:'Batch #046',platform:'lazada',station:1,picker:'picker1',status:'packing',
+   orders:[
+    {id:'o3',num:'ORD-2842',status:'packed',items:[{pid:'p1',qty:1,scanned:true},{pid:'p3',qty:1,scanned:true}]},
+    {id:'o4',num:'ORD-2843',status:'pending',items:[{pid:'p2',qty:1,scanned:false},{pid:'p4',qty:1,scanned:false},{pid:'p6',qty:2,scanned:false}]},
+    {id:'o5',num:'ORD-2844',status:'pending',items:[{pid:'p5',qty:1,scanned:false}]},
+  ]},
+  {id:'b3',num:'Batch #047',platform:'tiktok',station:2,picker:'picker2',status:'picking',
+   orders:[
+    {id:'o6',num:'ORD-2845',status:'pending',items:[{pid:'p1',qty:2,scanned:false},{pid:'p4',qty:1,scanned:false}]},
+    {id:'o7',num:'ORD-2846',status:'pending',items:[{pid:'p6',qty:1,scanned:false}]},
+  ]},
+];
+
+let currentUser = null;
+let currentBatch = null;
+let currentOrder = null;
+
+// ═══════════════════ HELPERS ═════════════════════════════════════════════════
+
+function getProduct(pid){return PRODUCTS.find(p=>p.id===pid)}
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showToast(msg,duration=2000){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),duration);
+}
+
+function statusBadge(s){
+  const map={pending:['badge-purple','รอ'],picking:['badge-amber','กำลังหยิบ'],
+    packing:['badge-teal','กำลัง Pack'],done:['badge-green','เสร็จ'],packed:['badge-green','Packed'],checking:['badge-amber','กำลังสแกน']};
+  const [cls,lbl]=map[s]||['badge-purple',s];
+  return `<span class="badge ${cls}">${lbl}</span>`;
+}
+
+// ═══════════════════ AUTH ════════════════════════════════════════════════════
+
+function doLogin(){
+  const u=document.getElementById('login-user').value.trim();
+  const p=document.getElementById('login-pass').value;
+  const err=document.getElementById('login-error');
+  if(!USERS[u]||p!=='1234'){
+    err.textContent='ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';err.style.display='block';return;
+  }
+  err.style.display='none';
+  currentUser={...USERS[u],id:u};
+  document.getElementById('role-greeting').textContent=`สวัสดี, ${currentUser.name}! 👋`;
+  if(currentUser.role==='admin'){enterRole('admin')}
+  else if(currentUser.role==='picker'){enterRole('picker')}
+  else{enterRole('packer')}
+}
+
+function enterRole(role){
+  if(role==='admin'){renderAdmin();showScreen('screen-admin')}
+  else if(role==='picker'){renderPicker();showScreen('screen-picker')}
+  else{renderPacker();showScreen('screen-packer')}
+}
+
+function doLogout(){currentUser=null;showScreen('screen-login')}
+
+// ═══════════════════ ADMIN TABS ══════════════════════════════════════════════
+
+function showAdminTab(tab){
+  document.getElementById('admin-tab-dashboard').style.display = tab==='dashboard'?'block':'none';
+  document.getElementById('admin-tab-products').style.display = tab==='products'?'block':'none';
+  document.getElementById('admin-fab').style.display = tab==='dashboard'?'flex':'none';
+  document.querySelectorAll('#screen-admin .nav-item').forEach(el=>el.classList.remove('active'));
+  document.getElementById('nav-'+tab)?.classList.add('active');
+  if(tab==='products'){renderProductList();}
+}
+
+// ═══════════════════ PRODUCT MANAGEMENT ══════════════════════════════════════
+
+function renderProductList(){
+  const q=(document.getElementById('product-search')?.value||'').toLowerCase();
+  const filtered=PRODUCTS.filter(p=>
+    p.name.toLowerCase().includes(q)||
+    p.sku.toLowerCase().includes(q)||
+    p.barcode.includes(q)
+  );
+  document.getElementById('product-count').textContent=PRODUCTS.length;
+  document.getElementById('product-list').innerHTML=filtered.length===0?
+    '<p style="text-align:center;color:var(--hint);padding:24px 0">ไม่พบสินค้า</p>':
+    filtered.map(p=>`
+      <div class="card" style="margin-bottom:8px" onclick="editProduct('${p.id}')">
+        <div class="card-row" style="gap:12px">
+          ${p.photo
+            ?`<img src="${p.photo}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;flex-shrink:0">`
+            :`<div style="width:48px;height:48px;background:#F8F7F4;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:22px">📦</div>`}
+          <div style="flex:1;min-width:0">
+            <div class="card-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</div>
+            <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap">
+              <span style="font-size:11px;color:var(--muted);font-family:monospace">${p.sku}</span>
+              <span style="font-size:11px;color:var(--muted)">·</span>
+              <span style="font-size:11px;color:var(--muted);font-family:monospace">${p.barcode}</span>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:5px;align-items:center">
+              <span class="badge ${p.zone==='A'?'badge-teal':p.zone==='B'?'badge-amber':'badge-red'}" style="font-size:10px;padding:2px 7px">Zone ${p.zone}</span>
+              <span style="font-size:11px;color:var(--muted)">${p.location||'-'}</span>
+            </div>
+          </div>
+          <span style="color:var(--hint);font-size:18px">›</span>
+        </div>
+      </div>
+    `).join('');
+}
+
+let editingProductId = null;
+
+function showScreen_addProduct(){
+  editingProductId=null;
+  currentPhotoData=null;
+  document.getElementById('add-product-title').textContent='เพิ่มสินค้าใหม่';
+  document.getElementById('prod-name').value='';
+  document.getElementById('prod-sku').value='';
+  document.getElementById('prod-barcode').value='';
+  document.getElementById('prod-location').value='';
+  document.getElementById('prod-zone').value='A';
+  document.getElementById('prod-error').style.display='none';
+  document.getElementById('prod-delete-btn').style.display='none';
+  document.getElementById('prod-save-btn').textContent='บันทึกสินค้า';
+  // reset photo
+  document.getElementById('prod-photo-img').style.display='none';
+  document.getElementById('prod-photo-img').src='';
+  document.getElementById('prod-photo-placeholder').style.display='flex';
+  document.getElementById('prod-photo-remove').style.display='none';
+  document.getElementById('prod-photo-input').value='';
+  showScreen('screen-add-product');
+}
+
+function editProduct(pid){
+  const p=PRODUCTS.find(x=>x.id===pid);
+  if(!p)return;
+  editingProductId=pid;
+  currentPhotoData=p.photo||null;
+  document.getElementById('add-product-title').textContent='แก้ไขสินค้า';
+  document.getElementById('prod-name').value=p.name;
+  document.getElementById('prod-sku').value=p.sku;
+  document.getElementById('prod-barcode').value=p.barcode;
+  document.getElementById('prod-location').value=p.location||'';
+  document.getElementById('prod-zone').value=p.zone||'A';
+  document.getElementById('prod-error').style.display='none';
+  document.getElementById('prod-delete-btn').style.display='block';
+  document.getElementById('prod-save-btn').textContent='บันทึกการแก้ไข';
+  // photo
+  if(p.photo){
+    document.getElementById('prod-photo-img').src=p.photo;
+    document.getElementById('prod-photo-img').style.display='block';
+    document.getElementById('prod-photo-placeholder').style.display='none';
+    document.getElementById('prod-photo-remove').style.display='block';
+  } else {
+    document.getElementById('prod-photo-img').style.display='none';
+    document.getElementById('prod-photo-img').src='';
+    document.getElementById('prod-photo-placeholder').style.display='flex';
+    document.getElementById('prod-photo-remove').style.display='none';
+  }
+  document.getElementById('prod-photo-input').value='';
+  showScreen('screen-add-product');
+}
+
+function saveProduct(){
+  const name=document.getElementById('prod-name').value.trim();
+  const sku=document.getElementById('prod-sku').value.trim();
+  const barcode=document.getElementById('prod-barcode').value.trim();
+  const location=document.getElementById('prod-location').value.trim();
+  const zone=document.getElementById('prod-zone').value;
+  const errEl=document.getElementById('prod-error');
+
+  if(!name||!sku||!barcode){
+    errEl.textContent='กรุณากรอกชื่อสินค้า, SKU, และ barcode';
+    errEl.style.display='block';return;
+  }
+  // ตรวจ barcode ซ้ำ
+  const dupBarcode=PRODUCTS.find(p=>p.barcode===barcode&&p.id!==editingProductId);
+  if(dupBarcode){errEl.textContent=`Barcode ซ้ำกับ "${dupBarcode.name}"`;errEl.style.display='block';return;}
+  const dupSku=PRODUCTS.find(p=>p.sku===sku&&p.id!==editingProductId);
+  if(dupSku){errEl.textContent=`SKU ซ้ำกับ "${dupSku.name}"`;errEl.style.display='block';return;}
+
+  stopProductScanner();
+
+  if(editingProductId){
+    const p=PRODUCTS.find(x=>x.id===editingProductId);
+    p.name=name;p.sku=sku;p.barcode=barcode;p.location=location;p.zone=zone;
+    p.photo=currentPhotoData||p.photo||null;
+    showToast('แก้ไขสินค้าสำเร็จ ✓');
+  } else {
+    PRODUCTS.push({id:'p'+Date.now(),sku,name,barcode,location,zone,photo:currentPhotoData||null});
+    showToast('เพิ่มสินค้าสำเร็จ ✓');
+  }
+  cancelAddProduct();
+}
+
+function deleteProduct(){
+  if(!editingProductId)return;
+  const p=PRODUCTS.find(x=>x.id===editingProductId);
+  if(!confirm(`ลบ "${p.name}" ออกจากระบบ?`))return;
+  const idx=PRODUCTS.findIndex(x=>x.id===editingProductId);
+  if(idx>-1)PRODUCTS.splice(idx,1);
+  showToast('ลบสินค้าแล้ว');
+  cancelAddProduct();
+}
+
+function cancelAddProduct(){
+  stopProductScanner();
+  showScreen('screen-admin');
+  showAdminTab('products');
+}
+
+// ── Product barcode scanner ───────────────────────────────────────────────────
+let prodCodeReader=null;
+
+async function scanProductBarcode(){
+  const ok=await loadZXing();
+  if(!ok){showToast('โหลด library ไม่ได้');return}
+  const scanDiv=document.getElementById('prod-barcode-scanner');
+  const video=document.getElementById('prod-video');
+  scanDiv.style.display='block';
+  try{
+    if(prodCodeReader)prodCodeReader.reset();
+    prodCodeReader=new ZXing.BrowserMultiFormatReader();
+    const devices=await prodCodeReader.listVideoInputDevices();
+    const device=devices.find(d=>/back|rear|environment/i.test(d.label))||devices[devices.length-1]||devices[0];
+    await prodCodeReader.decodeFromVideoDevice(device?.deviceId||undefined,video,(result,err)=>{
+      if(result){
+        document.getElementById('prod-barcode').value=result.getText();
+        stopProductScanner();
+        showToast('สแกน barcode สำเร็จ ✓');
+      }
+    });
+  } catch(e){
+    let msg='ไม่สามารถเปิดกล้องได้';
+    if(e.name==='NotAllowedError')msg='กรุณาอนุญาตการเข้าถึงกล้อง';
+    showToast(msg,3000);
+    scanDiv.style.display='none';
+  }
+}
+
+function stopProductScanner(){
+  if(prodCodeReader){prodCodeReader.reset();prodCodeReader=null;}
+  document.getElementById('prod-barcode-scanner').style.display='none';
+}
+
+
+
+function renderAdmin(){
+  document.getElementById('admin-sub').textContent=`Admin · ${currentUser?.name||''}`;
+  const counts={pending:0,picking:0,packing:0,done:0};
+  BATCHES.forEach(b=>counts[b.status]=(counts[b.status]||0)+1);
+  document.getElementById('admin-stats').innerHTML=`
+    <div class="stat-grid-card"><div class="stat-grid-num" style="color:var(--purple)">${counts.pending}</div><div class="stat-grid-lbl">รอดำเนินการ</div></div>
+    <div class="stat-grid-card"><div class="stat-grid-num" style="color:var(--amber)">${counts.picking}</div><div class="stat-grid-lbl">กำลังหยิบ</div></div>
+    <div class="stat-grid-card"><div class="stat-grid-num" style="color:var(--teal)">${counts.packing}</div><div class="stat-grid-lbl">กำลัง Pack</div></div>
+    <div class="stat-grid-card"><div class="stat-grid-num" style="color:var(--green)">${counts.done}</div><div class="stat-grid-lbl">เสร็จแล้ว</div></div>
+  `;
+  document.getElementById('admin-batch-list').innerHTML=[...BATCHES].reverse().map(b=>`
+    <div class="card">
+      <div class="card-row">
+        <div><div class="card-title">${b.num}</div><div class="card-sub">${b.platform} · Station ${b.station} · ${b.orders.length} ออเดอร์</div></div>
+        ${statusBadge(b.status)}
+      </div>
+    </div>
+  `).join('');
+}
+
+let newOrders=[];
+let selectedPlatform='shopee';
+let selectedStation=1;
+
+function selectPlatform(el){
+  document.querySelectorAll('.platform-btn').forEach(e=>e.classList.remove('active'));
+  el.classList.add('active');selectedPlatform=el.dataset.val;
+}
+function selectStation(el){
+  document.querySelectorAll('.station-btn').forEach(e=>e.classList.remove('active'));
+  el.classList.add('active');selectedStation=parseInt(el.dataset.val);
+}
+// ── Photo capture ─────────────────────────────────────────────────────────────
+let currentPhotoData = null;
+
+function triggerPhoto(){
+  document.getElementById('prod-photo-input').click();
+}
+
+function onPhotoSelected(input){
+  const file=input.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    currentPhotoData=e.target.result;
+    const img=document.getElementById('prod-photo-img');
+    const placeholder=document.getElementById('prod-photo-placeholder');
+    const removeBtn=document.getElementById('prod-photo-remove');
+    img.src=currentPhotoData;
+    img.style.display='block';
+    placeholder.style.display='none';
+    removeBtn.style.display='block';
+  };
+  reader.readAsDataURL(file);
+}
+
+function removePhoto(){
+  currentPhotoData=null;
+  const img=document.getElementById('prod-photo-img');
+  const placeholder=document.getElementById('prod-photo-placeholder');
+  const removeBtn=document.getElementById('prod-photo-remove');
+  img.src='';img.style.display='none';
+  placeholder.style.display='flex';
+  removeBtn.style.display='none';
+  document.getElementById('prod-photo-input').value='';
+}
+
+// ── Order builder ─────────────────────────────────────────────────────────────
+let newOrders = [];
+let selectedPlatform = 'shopee';
+let selectedStation = 1;
+let currentOrderItems = {}; // pid → qty
+
+function openAddOrderModal(){
+  currentOrderItems={};
+  document.getElementById('new-order-num').value='ORD-'+Math.floor(3000+Math.random()*9000);
+  document.getElementById('order-product-search').value='';
+  document.getElementById('order-error').style.display='none';
+  renderOrderProductList();
+  renderOrderSelected();
+  showScreen('screen-add-order');
+}
+
+function renderOrderProductList(){
+  const q=(document.getElementById('order-product-search')?.value||'').toLowerCase();
+  const filtered=PRODUCTS.filter(p=>
+    p.name.toLowerCase().includes(q)||p.sku.toLowerCase().includes(q)
+  );
+  document.getElementById('order-product-list').innerHTML=filtered.length===0?
+    '<p style="text-align:center;color:var(--hint);padding:16px 0;font-size:13px">ไม่พบสินค้า</p>':
+    '<div class="card" style="padding:0">'+
+    filtered.map(p=>{
+      const qty=currentOrderItems[p.id]||0;
+      return`<div class="item-row" style="padding:10px 14px">
+        ${p.photo?`<img src="${p.photo}" style="width:36px;height:36px;object-fit:cover;border-radius:6px;flex-shrink:0">`
+          :`<div style="width:36px;height:36px;background:#F8F7F4;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:18px">📦</div>`}
+        <div class="item-info" style="min-width:0">
+          <div class="item-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</div>
+          <div style="font-size:11px;color:var(--muted)">${p.sku} · Zone ${p.zone}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+          <button onclick="changeOrderItemQty('${p.id}',-1)" style="width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:var(--card);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center">−</button>
+          <span style="font-size:14px;font-weight:600;min-width:20px;text-align:center">${qty}</span>
+          <button onclick="changeOrderItemQty('${p.id}',1)" style="width:28px;height:28px;border-radius:6px;border:1px solid var(--purple);background:var(--purple-light);cursor:pointer;font-size:16px;color:var(--purple);display:flex;align-items:center;justify-content:center">＋</button>
+        </div>
+      </div>`;
+    }).join('')+'</div>';
+}
+
+function changeOrderItemQty(pid, delta){
+  const cur=currentOrderItems[pid]||0;
+  const next=Math.max(0,cur+delta);
+  if(next===0) delete currentOrderItems[pid];
+  else currentOrderItems[pid]=next;
+  renderOrderProductList();
+  renderOrderSelected();
+}
+
+function renderOrderSelected(){
+  const keys=Object.keys(currentOrderItems);
+  const wrap=document.getElementById('order-selected-wrap');
+  if(keys.length===0){wrap.style.display='none';return;}
+  wrap.style.display='block';
+  document.getElementById('order-selected-list').innerHTML=
+    '<div class="card" style="padding:0">'+
+    keys.map(pid=>{
+      const p=getProduct(pid);
+      return`<div class="item-row" style="padding:8px 14px">
+        <div class="item-info"><div class="item-name">${p?.name||pid}</div></div>
+        <div class="qty-badge">×${currentOrderItems[pid]}</div>
+      </div>`;
+    }).join('')+'</div>';
+}
+
+function confirmAddOrder(){
+  const num=document.getElementById('new-order-num').value.trim();
+  const errEl=document.getElementById('order-error');
+  if(!num){errEl.textContent='กรุณาใส่เลขออเดอร์';errEl.style.display='block';return;}
+  if(Object.keys(currentOrderItems).length===0){errEl.textContent='กรุณาเลือกสินค้าอย่างน้อย 1 ชิ้น';errEl.style.display='block';return;}
+  const items=Object.entries(currentOrderItems).map(([pid,qty])=>({pid,qty,scanned:false}));
+  newOrders.push({num,items});
+  renderNewOrders();
+  showToast(`เพิ่มออเดอร์ ${num} แล้ว`);
+  showScreen('screen-create-batch');
+}
+
+function renderNewOrders(){
+  document.getElementById('order-count').textContent=newOrders.length;
+  document.getElementById('new-orders-list').innerHTML=newOrders.length===0?
+    '<p style="text-align:center;color:var(--hint);font-size:13px;padding:12px 0">ยังไม่มีออเดอร์ — กด + เพิ่มออเดอร์</p>':
+    newOrders.map((o,i)=>`
+      <div class="card" style="margin-bottom:8px">
+        <div class="card-row">
+          <div><div class="card-title">${o.num}</div><div class="card-sub">${o.items.length} รายการ · ${o.items.reduce((s,x)=>s+x.qty,0)} ชิ้น</div></div>
+          <span style="font-size:20px;cursor:pointer;color:var(--red);padding:4px" onclick="newOrders.splice(${i},1);renderNewOrders()">×</span>
+        </div>
+      </div>
+    `).join('');
+}
+
+function createBatch(){
+  const num=document.getElementById('new-batch-num').value.trim();
+  if(!num){showToast('กรุณาใส่เลข Batch');return}
+  if(newOrders.length===0){showToast('กรุณาเพิ่มออเดอร์ก่อน');return}
+  const bid='b'+Date.now();
+  const batch={
+    id:bid,num,platform:selectedPlatform,station:selectedStation,
+    picker:'picker1', // assign อัตโนมัติ (ขยายได้ภายหลัง)
+    status:'pending',
+    orders:newOrders.map((o,i)=>({id:'o'+Date.now()+i,num:o.num,status:'pending',items:o.items}))
+  };
+  BATCHES.push(batch);
+  newOrders=[];
+  document.getElementById('new-batch-num').value='';
+  renderNewOrders();
+  showToast('สร้าง Batch สำเร็จ ✓');
+  renderAdmin();
+  showScreen('screen-admin');
+}
+
+// ═══════════════════ PICKER ══════════════════════════════════════════════════
+
+function renderPicker(){
+  const u=currentUser;
+  document.getElementById('picker-sub').textContent=`${u.name} · Station ${u.station||'-'}`;
+  const myBatches=BATCHES.filter(b=>b.picker===u.id);
+  const pending=myBatches.filter(b=>b.status!=='done');
+  const done=myBatches.filter(b=>b.status==='done');
+  document.getElementById('picker-stats').innerHTML=`
+    <div class="stat-card"><div class="stat-num">${myBatches.length}</div><div class="stat-lbl">ทั้งหมด</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--purple)">${pending.length}</div><div class="stat-lbl">รอหยิบ</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--green)">${done.length}</div><div class="stat-lbl">เสร็จ</div></div>
+  `;
+  document.getElementById('picker-batch-list').innerHTML=myBatches.length===0?
+    '<p style="text-align:center;color:var(--hint);padding:24px">ยังไม่มี batch ที่ได้รับ</p>':
+    myBatches.map(b=>{
+      const allItems=b.orders.flatMap(o=>o.items);
+      const picked=allItems.filter(i=>i.scanned).length;
+      const total=allItems.length;
+      return`<div class="card ${b.status==='done'?'faded':''}" onclick="${b.status!=='done'?`openPickList('${b.id}')`:''}" >
+        <div class="card-row"><div><div class="card-title">${b.num}</div><div class="card-sub">${b.platform} · หยิบ ${picked}/${total} ชิ้น</div></div>${statusBadge(b.status)}</div>
+      </div>`;
+    }).join('');
+}
+
+function openPickList(bid){
+  currentBatch=BATCHES.find(b=>b.id===bid);
+  if(currentBatch.status==='pending')currentBatch.status='picking';
+  renderPickList();showScreen('screen-pick-list');
+}
+
+function renderPickList(){
+  const b=currentBatch;
+  document.getElementById('pick-batch-title').textContent=b.num;
+  // รวมสินค้าทั้งหมดเรียงตาม zone
+  const allItems=[];
+  b.orders.forEach(o=>o.items.forEach(i=>{
+    const p=getProduct(i.pid);
+    allItems.push({...i,product:p,orderId:o.id});
+  }));
+  allItems.sort((a,b)=>(a.product.zone+a.product.location).localeCompare(b.product.zone+b.product.location));
+  const picked=allItems.filter(i=>i.scanned).length;
+  const total=allItems.length;
+  document.getElementById('pick-batch-sub').textContent=`${b.platform} · หยิบ ${picked}/${total} ชิ้น`;
+  document.getElementById('pick-progress').style.width=`${total?picked/total*100:0}%`;
+  // group by zone
+  const zones={};
+  allItems.forEach(i=>{const z=i.product.zone;zones[z]=zones[z]||[];zones[z].push(i)});
+  document.getElementById('pick-list-content').innerHTML=Object.entries(zones).map(([zone,items])=>`
+    <div class="zone-header zone-${zone.toLowerCase()}">Zone ${zone}</div>
+    <div class="card" style="margin-bottom:12px;padding:0">
+      ${items.map(item=>`
+        <div class="item-row" style="padding:10px 14px" onclick="togglePickItem('${b.id}','${item.orderId}','${item.pid}')">
+          <div class="check-box ${item.scanned?'done':''}">
+            ${item.scanned?'<span style="font-size:13px;color:var(--purple)">✓</span>':''}
+          </div>
+          <div class="item-info">
+            <div class="item-name ${item.scanned?'crossed':''}">${item.product.name}</div>
+            <div class="item-loc">📍 ${item.product.location}</div>
+          </div>
+          <div class="qty-badge">×${item.qty}</div>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+  updatePickBtn();
+}
+
+function togglePickItem(bid,oid,pid){
+  const b=BATCHES.find(x=>x.id===bid);
+  const o=b.orders.find(x=>x.id===oid);
+  const i=o.items.find(x=>x.pid===pid);
+  i.scanned=!i.scanned;
+  renderPickList();
+}
+
+function updatePickBtn(){
+  const b=currentBatch;
+  const all=b.orders.flatMap(o=>o.items);
+  const done=all.filter(i=>i.scanned).length;
+  const total=all.length;
+  const btn=document.getElementById('pick-confirm-btn');
+  if(done===total&&total>0){
+    btn.className='btn btn-teal';btn.textContent=`ยืนยันส่งที่ Station ${b.station}`;
+  } else {
+    btn.className='btn btn-disabled';btn.textContent=`รอหยิบอีก ${total-done} ชิ้น`;
+  }
+}
+
+function confirmPickDone(){
+  const all=currentBatch.orders.flatMap(o=>o.items);
+  if(!all.every(i=>i.scanned)){showToast('ยังหยิบไม่ครบ');return}
+  currentBatch.status='packing';
+  showToast(`ส่งของที่ Station ${currentBatch.station} เรียบร้อย ✓`);
+  renderPicker();showScreen('screen-picker');
+}
+
+// ═══════════════════ PACKER ══════════════════════════════════════════════════
+
+function renderPacker(){
+  const u=currentUser;
+  document.getElementById('packer-sub').textContent=`${u.name} · Station ${u.station||1}`;
+  const myBatches=BATCHES.filter(b=>b.station===(u.station||1)&&b.status==='packing');
+  const packed=BATCHES.filter(b=>b.station===(u.station||1)&&b.status==='done').length;
+  document.getElementById('packer-stats').innerHTML=`
+    <div class="stat-card"><div class="stat-num" style="color:var(--teal)">${myBatches.length}</div><div class="stat-lbl">รอ Pack</div></div>
+    <div class="stat-card"><div class="stat-num" style="color:var(--green)">${packed}</div><div class="stat-lbl">เสร็จแล้ว</div></div>
+    <div class="stat-card"><div class="stat-num">${myBatches.reduce((s,b)=>s+b.orders.filter(o=>o.status==='pending').length,0)}</div><div class="stat-lbl">ออเดอร์รอ</div></div>
+  `;
+  document.getElementById('packer-batch-list').innerHTML=myBatches.length===0?
+    '<p style="text-align:center;color:var(--hint);padding:24px">ยังไม่มี batch ที่รอ pack</p>':
+    myBatches.map(b=>{
+      const packed=b.orders.filter(o=>o.status==='packed').length;
+      return`<div class="card highlight" onclick="openOrderList('${b.id}')">
+        <div class="card-row"><div><div class="card-title">${b.num}</div><div class="card-sub">${b.platform} · Pack แล้ว ${packed}/${b.orders.length} ออเดอร์</div></div>${statusBadge(b.status)}</div>
+      </div>`;
+    }).join('');
+}
+
+function openOrderList(bid){
+  currentBatch=BATCHES.find(b=>b.id===bid);
+  renderOrderList();showScreen('screen-order-list');
+}
+
+function renderOrderList(){
+  const b=currentBatch;
+  document.getElementById('order-batch-title').textContent=b.num;
+  const packedCount=b.orders.filter(o=>o.status==='packed').length;
+  document.getElementById('order-batch-sub').textContent=`Pack แล้ว ${packedCount}/${b.orders.length} ออเดอร์`;
+  document.getElementById('order-progress').style.width=`${b.orders.length?packedCount/b.orders.length*100:0}%`;
+  document.getElementById('order-list-content').innerHTML=b.orders.map(o=>{
+    const scanned=o.items.filter(i=>i.scanned).length;
+    const isPacked=o.status==='packed';
+    return`<div class="card ${isPacked?'faded':''} ${!isPacked?'highlight':''}" style="${isPacked?'pointer-events:none':''}" onclick="openScan('${b.id}','${o.id}')">
+      <div class="card-row">
+        <div><div class="card-title">${o.num}</div><div class="card-sub">สแกน ${scanned}/${o.items.length} ชิ้น</div></div>
+        ${statusBadge(o.status)}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showOrderList(){
+  stopCamera();
+  renderOrderList();showScreen('screen-order-list');
+}
+
+function openScan(bid,oid){
+  stopCamera();
+  currentBatch=BATCHES.find(b=>b.id===bid);
+  currentOrder=currentBatch.orders.find(o=>o.id===oid);
+  renderScan();showScreen('screen-scan');
+}
+
+// ═══════════════════ CAMERA / ZXING ══════════════════════════════════════════
+
+let codeReader = null;
+let cameraActive = false;
+let useFrontCamera = false;
+let scanCooldown = false;
+
+async function loadZXing(){
+  if(window.ZXing) return true;
+  return new Promise((resolve)=>{
+    const s=document.createElement('script');
+    s.src='https://unpkg.com/@zxing/library@0.19.1/umd/index.min.js';
+    s.onload=()=>resolve(true);
+    s.onerror=()=>resolve(false);
+    document.head.appendChild(s);
+  });
+}
+
+async function startCamera(){
+  const ok=await loadZXing();
+  if(!ok){showToast('โหลด library ไม่ได้ ตรวจสอบ internet');return}
+  const video=document.getElementById('scanner-video');
+  const placeholder=document.getElementById('scanner-placeholder');
+  const frame=document.getElementById('scan-frame');
+  const hint=document.getElementById('camera-hint');
+  const switchBtn=document.getElementById('camera-switch-btn');
+
+  try{
+    if(codeReader) codeReader.reset();
+    codeReader=new ZXing.BrowserMultiFormatReader();
+    const devices=await codeReader.listVideoInputDevices();
+    const device=useFrontCamera
+      ? devices[0]
+      : (devices.find(d=>/back|rear|environment/i.test(d.label))||devices[devices.length-1]||devices[0]);
+
+    await codeReader.decodeFromVideoDevice(
+      device?.deviceId||undefined,
+      video,
+      (result,err)=>{
+        if(result && !scanCooldown){
+          scanCooldown=true;
+          onBarcodeDetected(result.getText());
+          setTimeout(()=>scanCooldown=false,2000);
+        }
+      }
+    );
+
+    video.style.display='block';
+    placeholder.style.display='none';
+    frame.style.display='block';
+    hint.style.display='block';
+    if(devices.length>1) switchBtn.style.display='block';
+    cameraActive=true;
+  } catch(e){
+    console.error(e);
+    let msg='ไม่สามารถเปิดกล้องได้';
+    if(e.name==='NotAllowedError') msg='กรุณาอนุญาตการเข้าถึงกล้องในเบราว์เซอร์';
+    else if(e.name==='NotFoundError') msg='ไม่พบกล้องในอุปกรณ์นี้';
+    showToast(msg,3000);
+  }
+}
+
+async function switchCamera(){
+  useFrontCamera=!useFrontCamera;
+  if(codeReader) codeReader.reset();
+  cameraActive=false;
+  await startCamera();
+}
+
+function stopCamera(){
+  if(codeReader){codeReader.reset();codeReader=null}
+  const video=document.getElementById('scanner-video');
+  const placeholder=document.getElementById('scanner-placeholder');
+  const frame=document.getElementById('scan-frame');
+  const hint=document.getElementById('camera-hint');
+  const switchBtn=document.getElementById('camera-switch-btn');
+  video.style.display='none';
+  placeholder.style.display='flex';
+  frame.style.display='none';
+  hint.style.display='none';
+  switchBtn.style.display='none';
+  cameraActive=false;
+}
+
+function onBarcodeDetected(barcode){
+  // หา product จาก barcode
+  const product=PRODUCTS.find(p=>p.barcode===barcode);
+  const result=document.getElementById('scan-result');
+  const icon=document.getElementById('scan-result-icon');
+  const text=document.getElementById('scan-result-text');
+  const frame=document.getElementById('scan-frame');
+
+  if(!product){
+    // ไม่พบสินค้าในระบบ
+    icon.textContent='✗';text.textContent='ไม่พบสินค้าในระบบ\n'+barcode;
+    result.className='scan-result show err';
+    frame.className='scan-frame error';
+    setTimeout(()=>{result.classList.remove('show');frame.className='scan-frame'},1800);
+    return;
+  }
+
+  const item=currentOrder.items.find(i=>i.pid===product.id&&!i.scanned);
+  if(!item){
+    // สินค้าไม่ตรงออเดอร์ หรือสแกนซ้ำ
+    const already=currentOrder.items.find(i=>i.pid===product.id&&i.scanned);
+    icon.textContent='✗';
+    text.textContent=already?`${product.name}\nสแกนไปแล้ว`:`${product.name}\nไม่ใช่สินค้าในออเดอร์นี้`;
+    result.className='scan-result show err';
+    frame.className='scan-frame error';
+    setTimeout(()=>{result.classList.remove('show');frame.className='scan-frame'},1800);
+    return;
+  }
+
+  // ถูกต้อง
+  item.scanned=true;
+  icon.textContent='✓';text.textContent=product.name;
+  result.className='scan-result show ok';
+  frame.className='scan-frame success';
+  setTimeout(()=>{
+    result.classList.remove('show');
+    frame.className='scan-frame';
+    renderScan();
+  },1500);
+}
+
+function renderScan(){
+  const o=currentOrder;
+  document.getElementById('scan-order-title').textContent=o.num;
+  const scanned=o.items.filter(i=>i.scanned).length;
+  document.getElementById('scan-order-sub').textContent=`สแกน ${scanned}/${o.items.length} ชิ้น`;
+  document.getElementById('scan-count').textContent=`${scanned}/${o.items.length}`;
+  document.getElementById('scan-item-list').innerHTML=`
+    <div class="section-lbl">รายการสินค้าในออเดอร์นี้</div>
+    <div class="card" style="padding:0">
+      ${o.items.map(item=>{
+        const p=getProduct(item.pid);
+        return`<div class="item-row" style="padding:10px 14px">
+          <div class="check-box ${item.scanned?'done-teal':''}">
+            ${item.scanned
+              ?'<span style="font-size:13px;color:var(--teal)">✓</span>'
+              :'<span style="font-size:14px;color:var(--hint)">○</span>'}
+          </div>
+          <div class="item-info">
+            <div class="item-name ${item.scanned?'crossed':''}">${p.name}</div>
+            <div class="item-loc" style="color:var(--muted);font-family:monospace">${p.barcode}</div>
+          </div>
+          <div class="qty-badge">×${item.qty}</div>
+        </div>`;
+      }).join('')}
+    </div>
+    ${scanned===0?`<div style="margin-top:16px;padding:14px;background:var(--purple-light);border-radius:var(--radius-sm);text-align:center">
+      <div style="font-size:13px;color:var(--purple);font-weight:500">กดปุ่ม "เปิดกล้อง" แล้วสแกน barcode สินค้า</div>
+      <div style="font-size:12px;color:var(--purple-mid);margin-top:4px">ระบบจะติ๊กถูกให้อัตโนมัติ</div>
+    </div>`:''}
+  `;
+  const allDone=o.items.every(i=>i.scanned);
+  const btn=document.getElementById('scan-confirm-btn');
+  if(allDone){
+    btn.className='btn btn-teal';btn.textContent='ยืนยัน pack ออเดอร์นี้';
+  } else {
+    btn.className='btn btn-disabled';btn.textContent=`รอสแกนอีก ${o.items.filter(i=>!i.scanned).length} ชิ้น`;
+  }
+}
+
+// simulateScan ถูกลบออกแล้ว — ต้องสแกน barcode ด้วยกล้องเท่านั้น
+
+function confirmPackOrder(){
+  if(!currentOrder.items.every(i=>i.scanned)){showToast('ยังสแกนไม่ครบ');return}
+  stopCamera();
+  currentOrder.status='packed';
+  if(currentBatch.orders.every(o=>o.status==='packed'))currentBatch.status='done';
+  showToast('Pack ออเดอร์สำเร็จ ✓');
+  renderOrderList();showScreen('screen-order-list');
+}
+</script>
+</body>
+</html>
